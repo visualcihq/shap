@@ -1,0 +1,46 @@
+name: VisualCI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  plots:
+    name: Plot test images
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - uses: astral-sh/setup-uv@v6
+      - name: Install shap and the plot test dependencies
+        run: uv pip install --system . --group test-core --group plots selenium xgboost lightgbm scikit-learn
+      - name: Run the plot tests
+        # The comparison with tests/plots/baseline still runs; VisualCI gets every image either way.
+        continue-on-error: true
+        env:
+          VISUALCI_OUT: ${{ github.workspace }}/visualci-images/js
+        run: >
+          pytest tests/plots --import-mode=append -p no:cacheprovider
+          --mpl-results-path=mpl-results --mpl-results-always
+      - name: Collect the images
+        run: |
+          mkdir -p visualci-images
+          for f in mpl-results/*/result.png; do
+            [ -e "$f" ] || continue
+            name=$(basename "$(dirname "$f")")
+            cp "$f" "visualci-images/${name}.png"
+          done
+          find visualci-images -name '*.png' | wc -l
+      - uses: DocSpring/visualci/clients/github-action@v0.2.44
+        with:
+          token: ${{ secrets.VISUALCI_TOKEN }}
+          upload: visualci-images

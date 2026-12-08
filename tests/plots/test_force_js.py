@@ -129,6 +129,11 @@ _MAX_SIZE_DRIFT = 10
 
 def assert_matches_baseline(screenshot, baseline_path, tolerance):
     """Compare a screenshot against a baseline image, saving the baseline if it doesn't exist yet."""
+    visualci_out = os.environ.get("VISUALCI_OUT")
+    if visualci_out:
+        # VisualCI: keep every screenshot, named like its baseline
+        os.makedirs(visualci_out, exist_ok=True)
+        screenshot.save(os.path.join(visualci_out, "js--" + os.path.basename(baseline_path)))
     if not os.path.exists(baseline_path):
         screenshot.save(baseline_path)
         pytest.skip(f"Baseline image created at {baseline_path}")
